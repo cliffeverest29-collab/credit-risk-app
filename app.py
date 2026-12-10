@@ -4,69 +4,116 @@ import joblib
 
 st.set_page_config(page_title="FundScope", page_icon="🏦", layout="centered")
 
-# --- Color & Interface Styling ---
 st.markdown(
     """
     <style>
         .stApp {
-            background: linear-gradient(180deg, #F4F7FB 0%, #EEF3F9 100%);
-            color: #0F172A;
+            background:
+                radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.12), transparent 45%),
+                linear-gradient(180deg, #0B1220 0%, #0F172A 100%);
+            color: #F8FAFC;
+        }
+        .eyebrow {
+            display: inline-block;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: #34D399;
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(52, 211, 153, 0.28);
+            padding: 0.25rem 0.65rem;
+            border-radius: 999px;
+            margin-bottom: 0.5rem;
+        }
+        .lead-copy {
+            color: #94A3B8;
+            font-size: 0.98rem;
+            line-height: 1.55;
+            margin-bottom: 1.25rem;
         }
         div[data-testid="stForm"] {
-            background-color: #FFFFFF;
-            border: 1px solid #DCE5F0;
-            border-radius: 14px;
-            padding: 1.5rem;
-            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+            background: rgba(17, 28, 51, 0.88);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            border-radius: 16px;
+            padding: 1.5rem 1.6rem;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
         }
         div[data-testid="stMetric"] {
-            background-color: #FFFFFF;
-            border: 1px solid #DCE5F0;
-            border-left: 5px solid #0F4C81;
-            border-radius: 12px;
-            padding: 0.9rem 1rem;
-            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95));
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 14px;
+            padding: 1rem 1.15rem;
         }
         div[data-testid="stMetricLabel"] > div {
-            color: #475569;
-            font-weight: 600;
+            color: #94A3B8;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
         }
         div[data-testid="stMetricValue"] > div {
-            color: #0F4C81;
-            font-weight: 700;
+            color: #F8FAFC;
+            font-size: 1.85rem;
+            font-weight: 800;
         }
         .stButton > button, div[data-testid="stFormSubmitButton"] > button {
-            background: linear-gradient(90deg, #0F4C81 0%, #1D6FA5 100%);
-            color: #FFFFFF;
+            width: 100%;
+            background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+            color: #06281E;
+            font-weight: 800;
+            letter-spacing: 0.02em;
             border: none;
-            border-radius: 10px;
-            padding: 0.6rem 1.2rem;
-            font-weight: 600;
+            border-radius: 12px;
+            padding: 0.72rem 1.25rem;
+            box-shadow: 0 10px 24px rgba(16, 185, 129, 0.25);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
         }
         .stButton > button:hover, div[data-testid="stFormSubmitButton"] > button:hover {
-            background: linear-gradient(90deg, #0B3A63 0%, #165B88 100%);
-            color: #FFFFFF;
+            transform: translateY(-1px);
+            box-shadow: 0 14px 28px rgba(16, 185, 129, 0.36);
+            color: #041C14;
+        }
+        .risk-meter-wrap {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            border-radius: 14px;
+            padding: 1rem 1.2rem;
+            margin: 0.85rem 0 1rem 0;
+        }
+        .risk-track {
+            width: 100%;
+            height: 10px;
+            background: rgba(148, 163, 184, 0.18);
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 0.5rem;
+        }
+        .risk-fill {
+            height: 100%;
+            border-radius: 999px;
         }
         .context-card {
-            background-color: #FFFFFF;
-            border: 1px solid #DCE5F0;
+            background: rgba(17, 28, 51, 0.78);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            border-left: 4px solid #38BDF8;
             border-radius: 12px;
             padding: 1rem 1.2rem;
-            margin-top: 0.75rem;
-            color: #334155;
-            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+            color: #CBD5E1;
+            font-size: 0.92rem;
+            line-height: 1.55;
         }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
+st.markdown('<div class="eyebrow">Random Forest Decision Support</div>', unsafe_allow_html=True)
 st.title("🏦 FundScope")
-st.write("""
-This prototype application assists loan officers in analyzing applicant default risks.
-It utilizes a trained **Random Forest** pipeline to provide automated predictions, risk category explanations,
-and key recommendations.
-""")
+st.markdown(
+    '<p class="lead-copy">Assists loan officers in evaluating borrower default risk with automated '
+    "Random Forest probability scoring, risk band guidance, and underwriting context.</p>",
+    unsafe_allow_html=True,
+)
 
 
 @st.cache_resource
@@ -179,8 +226,19 @@ if submit:
     )
 
     try:
-        prob = pipeline.predict_proba(input_data)[0][1]
+        prob = float(pipeline.predict_proba(input_data)[0][1])
         pred_class = pipeline.predict(input_data)[0]
+        pct_width = max(min(prob * 100.0, 100.0), 2.0)
+
+        if prob < 0.35:
+            bar_color = "#10B981"
+            tier_text = "Low Risk"
+        elif prob < 0.65:
+            bar_color = "#F59E0B"
+            tier_text = "Medium Risk"
+        else:
+            bar_color = "#F43F5E"
+            tier_text = "High Risk"
 
         st.subheader("📊 Risk Analysis Report")
         col_left, col_right = st.columns([1, 2])
@@ -195,6 +253,21 @@ if submit:
                 st.warning("🟡 MEDIUM RISK: Manual evaluation recommended.")
             else:
                 st.error("🔴 HIGH RISK: Referral to senior credit committee.")
+
+        st.markdown(
+            f"""
+            <div class="risk-meter-wrap">
+                <div style="display:flex;justify-content:space-between;font-size:0.85rem;color:#CBD5E1;">
+                    <span>Risk Intensity · <strong>{tier_text}</strong></span>
+                    <span><strong>{prob * 100:.2f}%</strong></span>
+                </div>
+                <div class="risk-track">
+                    <div class="risk-fill" style="width:{pct_width:.1f}%;background:{bar_color};"></div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
         st.markdown(
             f"""
