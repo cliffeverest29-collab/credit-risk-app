@@ -1,26 +1,196 @@
-import streamlit as st
-import pandas as pd
+from pathlib import Path
 import joblib
 import numpy as np
+import pandas as pd
+import streamlit as st
 
-st.set_page_config(page_title="FundScope", layout="centered")
+st.set_page_config(
+    page_title="FundScope | Credit Risk Decision Support",
+    page_icon="📊",
+    layout="wide",
+)
 
-st.title("🏦 FundScope")
-st.write("""
-This prototype application assists loan officers in analyzing applicant default risks.
-It utilizes trained **Random Forest** pipeline to provide automated predictions, risk category explanations,
-and key recommendations.
-""")
+BASELINE_DEFAULT_RATE = 0.124  # 12.4% observed baseline from your dataset
+ENGINEERED_MODEL_PATH = Path("rf_pipeline_engineered.pkl")
+BASELINE_MODEL_PATH = Path("rf_pipeline_baseline.pkl")
+
+PRESETS = {
+    "Custom Input": {
+        "age": 34,
+        "annual_income": 65000.0,
+        "loan_amount": 18000.0,
+        "years_employed": 6.0,
+        "years_at_address": 4.0,
+    },
+    "Sample: Lower Risk": {
+        "age": 42,
+        "annual_income": 95000.0,
+        "loan_amount": 15000.0,
+        "years_employed": 12.0,
+        "years_at_address": 8.0,
+    },
+    "Sample: Moderate / Borderline": {
+        "age": 29,
+        "annual_income": 48000.0,
+        "loan_amount": 22000.0,
+        "years_employed": 3.0,
+        "years_at_address": 2.0,
+    },
+    "Sample: Higher Risk": {
+        "age": 24,
+        "annual_income": 32000.0,
+        "loan_amount": 28000.0,
+        "years_employed": 1.0,
+        "years_at_address": 0.5,
+    },
+}
+
 
 @st.cache_resource
 def load_pipeline():
-    try:
-        return joblib.load('rf_pipeline_engineered.pkl')
-    except Exception as e:
-        st.warning("Engineered RF pipeline not found. Falling back to Baseline RF pipeline.")
-        return joblib.load('rf_pipeline_baseline.pkl')
+    """Load engineered pipeline first, falling back to baseline pipeline."""
+    if ENGINEERED_MODEL_PATH.exists():
+        return joblib.load(ENGINEERED_MODEL_PATH), "Engineered Pipeline (`rf_pipeline_engineered.pkl`)"
+    if BASELINE_MODEL_PATH.exists():
+        return joblib.load(BASELINE_MODEL_PATH), "Baseline Pipeline (`rf_pipeline_baseline.pkl`)"
+    return None, None
 
-pipeline = load_pipeline()
+
+def build_feature_frame(raw: dict) -> pd.DataFrame:
+    """Build input DataFrame; adjust column names and ratios to match your training data."""
+    safe_age = max(raw["age"], 18)
+    employment_tenure_ratio = round(raw["years_employed"] / safe_age, 4)
+    address_stability_ratio = round(raw["years_at_address"] / safe_age, 4)
+    loan_to_income = round(raw["loan_amount"] / max(raw["annual_income"], 1.0), 4)
+
+    return pd.DataFrame(
+        [
+            {
+                **raw,
+                "employment_tenure_ratio": employment_tenure_ratio,
+                "address_stability_ratio": address_stability_ratio,
+                "loan_to_income": loan_to_income,
+            }
+        ]
+    )
+
+
+def classify_risk(prob_default: float) -> tuple[str, str, str]:
+    """Map default probability to risk tier, recommended action, and status style."""
+    if prob_default < 0.12:
+        return "Low Risk", "Standard Review / Approve Path", "success"
+    if prob_default < 0.25:
+        return "Moderate Risk", "Manual Underwriting Review", "warning"
+    return "High Risk", "Elevated Scrutiny / Decline Path", "error"
+
+
+def predict_default_probability(model, df: pd.DataFrame) -> float:
+    """Run model prediction safely with a fallback heuristic if .pkl files are not present."""
+    if model is not None:
+        try:
+            probs = model.predict_proba(df)
+            return float(probs[0, 1])
+        except Exception as exc:
+            st.warning(
+                f"Pipeline column mismatch ({exc}). Showing illustrative estimate until feature columns match."
+            )
+
+    # Fallback estimate when no local .pkl artifact is present
+    lti = float(df["loan_to_income"].iloc[0])
+    tenure_ratio = float(df["employment_tenure_ratio"].iloc[0])
+    score = np.clip(0.14 + 0.25 * lti - 0.35 * tenure_ratio, 0.01, 0.95)
+    return float(score)
+
+
+st.title("FundScope")
+st.caption("Credit Risk Decision-Support Prototype — Default Probability & Risk Tier Assessment")
+
+model, model_label = load_pipeline()
+if model_label:
+    st.caption(f"Active Model: {model_label} | Dataset Baseline Default Rate: {BASELINE_DEFAULT_RATE:.1%}")
+else:
+    st.info(
+        "No `.pkl` model file found in the working directory yet. Place `rf_pipeline_engineered.pkl` "
+        "or `rf_pipeline_baseline.pkl` next to `app.py` to use live model predictions."
+    )
+
+preset_name = st.selectbox("Load Sample Borrower Profile", list(PRESETS.keys()))
+defaults = PRESETS[preset_name]
+
+with st.form("borrower_assessment_form"):
+    col_profile, col_financial = st.columns(2, gap="large")
+
+    with col_profile:
+        st.subheader("Borrower & Stability")
+        age = st.number_input("Applicant Age (Years)", min_value=18, max_value=100, value=int(defaults["age"]), step=1)
+        years_employed = st.number_input(
+            "Years in Current Employment",
+            min_value=0.0,
+            max_value=60.0,
+            value=float(defaults["years_employed"]),
+            step=0.5,
+        )
+        years_at_address = st.number_input(
+            "Years at Current Address",
+            min_value=0.0,
+            max_value=60.0,
+            value=float(defaults["years_at_address"]),
+            step=0.5,
+        )
+
+    with col_financial:
+        st.subheader("Income & Loan Request")
+        annual_income = st.number_input(
+            "Annual Gross Income",
+            min_value=0.0,
+            value=float(defaults["annual_income"]),
+            step=1000.0,
+        )
+        loan_amount = st.number_input(
+            "Requested Loan Amount",
+            min_value=0.0,
+            value=float(defaults["loan_amount"]),
+            step=500.0,
+        )
+
+    submitted = st.form_submit_button("Evaluate Credit Risk", type="primary")
+
+if submitted or preset_name != "Custom Input":
+    raw_inputs = {
+        "age": age,
+        "annual_income": annual_income,
+        "loan_amount": loan_amount,
+        "years_employed": years_employed,
+        "years_at_address": years_at_address,
+    }
+    features_df = build_feature_frame(raw_inputs)
+    prob_default = predict_default_probability(model, features_df)
+    tier, action, status_type = classify_risk(prob_default)
+    delta_vs_baseline = prob_default - BASELINE_DEFAULT_RATE
+
+    st.divider()
+    st.subheader("Assessment Summary")
+
+    k1, k2, k3 = st.columns(3)
+    k1.metric(
+        label="Estimated Default Probability",
+        value=f"{prob_default:.1%}",
+        delta=f"{delta_vs_baseline:+.1%} vs. {BASELINE_DEFAULT_RATE:.1%} baseline",
+        delta_color="inverse",
+    )
+    k2.metric(label="Risk Tier", value=tier)
+    k3.metric(label="Suggested Next Step", value=action)
+
+    message = f"**{tier}** — {action} (estimated default probability: **{prob_default:.1%}**)."
+    if status_type == "success":
+        st.success(message)
+    elif status_type == "warning":
+        st.warning(message)
+    else:
+        st.error(message)
+
+    with st.expander("Inspect Engineered Ratios & Model Input Row"):
+        st.dataframe(features_df, use_container_width=True)
 
 st.subheader("📋 Applicant Information Form")
 with st.form("credit_form"):
