@@ -12,7 +12,6 @@
 - Compare tree, boosting, and ensemble models (`DecisionTreeClassifier`, `GradientBoostingClassifier`, `HistGradientBoostingClassifier`, Random Forest variants, and `VotingClassifier`) under leak-aware validation.
 - Surface precision–recall trade-offs, false-positive/false-negative implications, and non-validated threshold disclaimers clearly to reviewers and users.
 
--
 
 ##  Dataset Source and Description
 
