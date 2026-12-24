@@ -29,12 +29,12 @@ The probability cutoffs used in `app.py` (`0.35` and `0.65`) are **illustrative 
 
 ## Target Definition
 
-- **Target Column:** `Risk_Flag`
-- **Positive Class (`1` = Default / High Risk):** Borrower defaulted on loan obligations or flagged as high credit risk.
-- **Negative Class (`0` = Non-Default / Low Risk):** Borrower repaid within terms without default.
-- **Baseline Class Distribution:** Observed baseline default rate of roughly **12.4%** in `app.py` (imbalanced binary classification).
+Low Risk: Recommended for standard underwriting review.
 
----
+Medium Risk: Enhanced verification and manual assessment recommended.
+
+High Risk: Referral for detailed assessment by a senior credit officer recommended
+
 
 ## Project Structure
 
