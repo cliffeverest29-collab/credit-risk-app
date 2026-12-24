@@ -1,47 +1,49 @@
 # FundScope (`credit-risk-app`)
 
-**FundScope** is an interactive Streamlit credit risk decision-support prototype designed to assist loan officers in evaluating borrower default risk. It loads a trained **Random Forest** pipeline (`rf_pipeline_engineered.pkl`, with automatic fallback to `rf_pipeline_baseline.pkl`), computes engineered tenure and experience ratios, estimates default probability, and assigns illustrative risk tiers.
-
 **Live App:** [Launch FundScope on Streamlit](https://credit-risk-app-m4deudswt7sjmnkejz9ufu.streamlit.app)
 
----
 
-## Features & Decision Workflow
+## Overview and Objectives
 
-- **Borrower Risk Scoring:** Accepts applicant financial, demographic, and employment inputs and outputs an estimated probability of default.
-- **Feature Engineering:** Computes tenure-to-age and job-stability ratios at inference time when using the engineered pipeline (`rf_pipeline_engineered.pkl`).
-- **Illustrative Risk Tiers:** Maps predicted default probabilities into screening bands (`< 0.35` Low Risk, `0.35–0.65` Medium Risk, `>= 0.65` High Risk) to support manual underwriting triage rather than automated decisions.
-- **Model Fallback:** Automatically defaults to `rf_pipeline_baseline.pkl` if the engineered pipeline artifact is unavailable.
+**FundScope** is an interactive Streamlit credit risk decision-support prototype designed to assist loan officers in evaluating borrower default risk. It loads a trained **Random Forest** pipeline (`rf_pipeline_engineered.pkl`, with automatic fallback to `rf_pipeline_baseline.pkl`), computes tenure and experience ratios at inference time, estimates default probability, and maps scores into illustrative screening bands.
 
----
+**Core Objectives:**
+- Build a reproducible credit risk scoring workflow 
+- Compare tree, boosting, and ensemble models (`DecisionTreeClassifier`, `GradientBoostingClassifier`, `HistGradientBoostingClassifier`, Random Forest variants, and `VotingClassifier`) under leak-aware validation.
+- Surface precision–recall trade-offs, false-positive/false-negative implications, and non-validated threshold disclaimers clearly to reviewers and users.
 
-##  Risk Thresholds
+-
 
-The probability cutoffs used in `app.py` (`0.35` and `0.65`) are **illustrative assumptions** explored during precision–recall review of a class-imbalanced dataset. They are **not** scientifically established, calibrated probabilities of default, or operationally validated credit policies.
+##  Dataset Source and Description
 
-- **Selection Basis:** Exploratory precision–recall trade-off inspection and triage usability.
-- **Not Based On:** Institutional loss-given-default (LGD) data, funding costs, capital-adequacy rules  or regulatory approval.
-- **Class-Weighting Caveat:** Models trained with balanced class weights shift predicted probabilities upward relative to raw historical default rates, so scores should not be read as calibrated default rates.
-- **Validation & Data Note:** Evaluation metrics should be cross-checked with group-based splits (`StratifiedGroupKFold`) to account for repeated predictor profiles before drawing deployment conclusions.
-- **Intended Use:** Decision-support screening alongside human underwriting review—not automated approval or rejection.
+- **Source File:** `CSE bank data project 1.csv` (uploaded to the repository).
+- **Scale & Balance:** Approximately **252,000 records**, highly imbalanced at roughly **87.7% non-default** and **12.3% default** (with `app.py` referencing an observed baseline around **12.4%**).
+- **Profile Cardinality:** Approximately **42,007 unique predictor profiles** once the applicant identifier (`Id`) and target (`Risk_Flag`) are excluded, leaving ~209,993 rows that repeat predictor combinations seen elsewhere in the table.
+- **Core Features:** Income, age, total experience, marital status, house ownership, car ownership, cleaned text/categorical fields (`Profession`, `CITY`, `STATE`), `CURRENT_JOB_YRS`, and `CURRENT_HOUSE_YRS`, plus engineered ratios in `app.py` (`Income_per_Tenure` and `Experience_to_Age_Ratio`).
 
 ---
 
-## Target Definition
+## Target Variable Definition
 
 Low Risk: Recommended for standard underwriting review.
 
 Medium Risk: Enhanced verification and manual assessment recommended.
 
-High Risk: Referral for detailed assessment by a senior credit officer recommended
+High Risk: Referral for detailed assessment by a senior credit officer recommended.
 
 
-## Project Structure
+1. Verify that `CSE bank data project 1.csv` is present in the repository root (as uploaded in the project files).
+2. If cloning into a fresh environment without the CSV, copy `CSE bank data project 1.csv` from your course/project submission bundle or Drive storage into the root folder before running `loan_default_analysis.ipynb` or any retraining scripts.
+3. For inference-only app runs, ensure `rf_pipeline_engineered.pkl` (primary) and/or `rf_pipeline_baseline.pkl` (fallback) are present in the root directory.
 
-```text
-credit-risk-app/
-├── app.py                        # Main Streamlit application and scoring interface
-├── rf_pipeline_engineered.pkl    # Primary Random Forest pipeline with engineered features
-├── rf_pipeline_baseline.pkl      # Fallback baseline Random Forest pipeline
-├── requirements.txt              # Python package dependencies
-└── README.md                     # Project documentation
+---
+
+##  Installation Instructions
+
+```bash
+git clone <your-repo-url>
+cd credit-risk-app
+python -m venv .venv
+source .venv/bin/activate   # On Windows: .venv\Scripts\activate
+pip install --upgrade pip
+pip install -r requirements.txt
