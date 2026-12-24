@@ -4,6 +4,14 @@ import joblib
 
 st.set_page_config(page_title="FundScope", page_icon="🏦", layout="centered")
 
+LOW_RISK_THRESHOLD = 0.35
+HIGH_RISK_THRESHOLD = 0.65
+THRESHOLD_DISCLAIMER = (
+    "Thresholds (0.35 / 0.65) are illustrative assumptions based on exploratory "
+    "precision-recall inspection and class-weighted model behavior—not calibrated "
+    "probabilities of default or validated financial-loss/regulatory policy."
+)
+
 st.markdown(
     """
     <style>
@@ -111,7 +119,7 @@ st.markdown('<div class="eyebrow">Random Forest Decision Support</div>', unsafe_
 st.title("🏦 FundScope")
 st.markdown(
     '<p class="lead-copy">Assists loan officers in evaluating borrower default risk with automated '
-    "Random Forest probability scoring, risk band guidance, and underwriting context.</p>",
+    "Random Forest probability scoring, illustrative risk band guidance, and underwriting context.</p>",
     unsafe_allow_html=True,
 )
 
@@ -230,15 +238,15 @@ if submit:
         pred_class = pipeline.predict(input_data)[0]
         pct_width = max(min(prob * 100.0, 100.0), 2.0)
 
-        if prob < 0.35:
+        if prob < LOW_RISK_THRESHOLD:
             bar_color = "#10B981"
-            tier_text = "Low Risk"
-        elif prob < 0.65:
+            tier_text = "Low Risk (Illustrative)"
+        elif prob < HIGH_RISK_THRESHOLD:
             bar_color = "#F59E0B"
-            tier_text = "Medium Risk"
+            tier_text = "Medium Risk (Illustrative)"
         else:
             bar_color = "#F43F5E"
-            tier_text = "High Risk"
+            tier_text = "High Risk (Illustrative)"
 
         st.subheader("📊 Risk Analysis Report")
         col_left, col_right = st.columns([1, 2])
@@ -247,12 +255,12 @@ if submit:
             st.metric(label="Default Probability", value=f"{prob * 100:.2f}%")
 
         with col_right:
-            if prob < 0.35:
-                st.success("🟢 LOW RISK: Approved for automated processing.")
-            elif prob < 0.65:
-                st.warning("🟡 MEDIUM RISK: Manual evaluation recommended.")
+            if prob < LOW_RISK_THRESHOLD:
+                st.success(f"🟢 LOW RISK (< {LOW_RISK_THRESHOLD:.0%}): Standard triage; confirm with human review.")
+            elif prob < HIGH_RISK_THRESHOLD:
+                st.warning(f"🟡 MEDIUM RISK ({LOW_RISK_THRESHOLD:.0%}–{HIGH_RISK_THRESHOLD:.0%}): Manual evaluation recommended.")
             else:
-                st.error("🔴 HIGH RISK: Referral to senior credit committee.")
+                st.error(f"🔴 HIGH RISK (>= {HIGH_RISK_THRESHOLD:.0%}): Referral to senior credit committee.")
 
         st.markdown(
             f"""
@@ -274,7 +282,8 @@ if submit:
             <div class="context-card">
                 <strong>Decision-Support Context:</strong> Under current class-balanced settings (default baseline ~12.4%),
                 this applicant is assigned a risk factor score of <strong>{prob:.4f}</strong> (predicted class: <strong>{pred_class}</strong>).
-                Underwriters should cross-reference this score with external local banking history parameters before taking absolute actions.
+                Underwriters should cross-reference this score with external local banking history parameters before taking absolute actions.<br><br>
+                <strong>Threshold Basis &amp; Limitation:</strong> {THRESHOLD_DISCLAIMER}
             </div>
             """,
             unsafe_allow_html=True,
