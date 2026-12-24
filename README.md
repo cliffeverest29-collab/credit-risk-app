@@ -1,6 +1,6 @@
 # FundScope (`credit-risk-app`)
 
-**FundScope** is an interactive Streamlit credit risk decision-support prototype designed to assist loan officers in evaluating borrower default risk. It loads a trained **Random Forest** pipeline (`rf_pipeline_engineered.pkl`, with automatic fallback to `rf_pipeline_baseline.pkl`), computes engineered tenure and experience ratios, estimates default probability, and assigns actionable risk tiers.
+**FundScope** is an interactive Streamlit credit risk decision-support prototype designed to assist loan officers in evaluating borrower default risk. It loads a trained **Random Forest** pipeline (`rf_pipeline_engineered.pkl`, with automatic fallback to `rf_pipeline_baseline.pkl`), computes engineered tenure and experience ratios, estimates default probability, and assigns illustrative risk tiers.
 
 **Live App:** [Launch FundScope on Streamlit](https://credit-risk-app-m4deudswt7sjmnkejz9ufu.streamlit.app)
 
@@ -10,9 +10,22 @@
 
 - **Borrower Risk Scoring:** Accepts applicant financial, demographic, and employment inputs and outputs an estimated probability of default.
 - **Feature Engineering:** Computes tenure-to-age and job-stability ratios at inference time when using the engineered pipeline (`rf_pipeline_engineered.pkl`).
-- **Actionable Risk Tiers:** Maps predicted default probabilities into clear risk tiers (such as Low, Moderate, and High Risk) to support manual underwriting review.
+- **Illustrative Risk Tiers:** Maps predicted default probabilities into screening bands (`< 0.35` Low Risk, `0.35–0.65` Medium Risk, `>= 0.65` High Risk) to support manual underwriting triage rather than automated decisions.
 - **Model Fallback:** Automatically defaults to `rf_pipeline_baseline.pkl` if the engineered pipeline artifact is unavailable.
 
+---
+
+##  Risk Thresholds
+
+The probability cutoffs used in `app.py` (`0.35` and `0.65`) are **illustrative assumptions** explored during precision–recall review of a class-imbalanced dataset. They are **not** scientifically established, calibrated probabilities of default, or operationally validated credit policies.
+
+- **Selection Basis:** Exploratory precision–recall trade-off inspection and triage usability.
+- **Not Based On:** Institutional loss-given-default (LGD) data, funding costs, capital-adequacy rules  or regulatory approval.
+- **Class-Weighting Caveat:** Models trained with balanced class weights shift predicted probabilities upward relative to raw historical default rates, so scores should not be read as calibrated default rates.
+- **Validation & Data Note:** Evaluation metrics should be cross-checked with group-based splits (`StratifiedGroupKFold`) to account for repeated predictor profiles before drawing deployment conclusions.
+- **Intended Use:** Decision-support screening alongside human underwriting review—not automated approval or rejection.
+
+---
 
 ## Target Definition
 
